@@ -341,7 +341,7 @@ function renderList() {
           <div class="card-meta">
             Pickup ref: ${escapeHtml(item.ref || '-')}
             <br>
-            Archived: ${escapeHtml(formatDateTime(item.used_at))}
+            Archived: ${escapeHtml(formatDateTime(item.used_at || new Date(new Date(item.created_at).getTime() + PENDING_ARCHIVE_MS)))}
           </div>
         `
         : '';
