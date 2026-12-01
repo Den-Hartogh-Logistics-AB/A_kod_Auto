@@ -267,8 +267,11 @@ function applyFilter() {
   const query = searchInput.value || '';
 
   const baseItems = allItems.filter((item) => {
-    if (currentTab === 'active') return item.status !== 'used';
-    return item.status === 'used';
+    if (currentTab === 'active') {
+      return item.status !== 'used' && item.status !== 'archived';
+    }
+
+    return item.status === 'used' || item.status === 'archived';
   });
 
   filteredItems = baseItems.filter((item) => matches(item, query));
@@ -297,29 +300,34 @@ function renderList() {
     .map((item) => {
       const isOpen = openCardId === item.id;
       const isActive = item.status === 'active' && item.a_kod;
+      const isArchived = item.status === 'archived';
       const isUsed = item.status === 'used';
 
       const notifyKey = makeNotifyKey(item.tank, item.ref, email);
       const notifyEnabled = !!email && notifySet.has(notifyKey);
 
-      const statusLabel = isUsed
-        ? 'Used'
-        : isActive
-          ? `A-code ${item.a_kod}`
-          : 'Unit is not ready for pickup just yet';
+      const statusLabel = isArchived
+        ? 'Archived'
+        : isUsed
+          ? 'Used'
+          : isActive
+            ? `A-code ${item.a_kod}`
+            : 'Unit is not ready for pickup just yet';
 
-      const statusClass = isUsed
+      const statusClass = isArchived || isUsed
         ? 'used-pill'
         : isActive
           ? 'code-pill'
           : 'pending-pill';
 
-      const metaHtml = isUsed
+      const metaHtml = isArchived || isUsed
         ? `
           <div class="card-meta">
             Pickup ref: ${escapeHtml(item.ref || '-')}
             <br>
-            Archived: ${escapeHtml(formatDateTime(item.used_at))}
+            ${isArchived
+              ? `Archived: ${escapeHtml(formatDateTime(item.archived_at))}`
+              : `Archived: ${escapeHtml(formatDateTime(item.used_at))}`}
           </div>
         `
         : '';
@@ -337,7 +345,7 @@ function renderList() {
                 ${metaHtml}
 
                 <div class="card-actions">
-                  ${isUsed
+                  ${isUsed || isArchived
                     ? ''
                     : isActive
                       ? `<button class="btn btn-used" type="button" data-action="used" data-id="${item.id}">Mark as used</button>`
