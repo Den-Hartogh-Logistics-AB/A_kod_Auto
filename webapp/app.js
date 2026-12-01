@@ -59,6 +59,23 @@ let appAccessCode = '';
 let autoRefreshTimer = null;
 let isLoadingItems = false;
 
+const PENDING_ARCHIVE_DAYS = 15;
+const PENDING_ARCHIVE_MS = PENDING_ARCHIVE_DAYS * 24 * 60 * 60 * 1000;
+
+function isPendingArchived(item) {
+  if (item?.status !== 'pending' || !item?.created_at) {
+    return false;
+  }
+
+  const createdAt = new Date(item.created_at).getTime();
+
+  if (Number.isNaN(createdAt)) {
+    return false;
+  }
+
+  return Date.now() - createdAt >= PENDING_ARCHIVE_MS;
+}
+
 function saveAppAccessToSession(code) {
   sessionStorage.setItem(APP_ACCESS_SESSION_KEY, code);
 }
@@ -267,8 +284,10 @@ function applyFilter() {
   const query = searchInput.value || '';
 
   const baseItems = allItems.filter((item) => {
-    if (currentTab === 'active') return item.status !== 'used';
-    return item.status === 'used';
+    const isArchived = item.status === 'used' || isPendingArchived(item);
+
+    if (currentTab === 'active') return !isArchived;
+    return isArchived;
   });
 
   filteredItems = baseItems.filter((item) => matches(item, query));
@@ -297,13 +316,16 @@ function renderList() {
     .map((item) => {
       const isOpen = openCardId === item.id;
       const isActive = item.status === 'active' && item.a_kod;
-      const isUsed = item.status === 'used';
+      const isArchivedPending = isPendingArchived(item);
+      const isUsed = item.status === 'used' || isArchivedPending;
 
       const notifyKey = makeNotifyKey(item.tank, item.ref, email);
       const notifyEnabled = !!email && notifySet.has(notifyKey);
 
-      const statusLabel = isUsed
-        ? 'Used'
+      const statusLabel = isArchivedPending
+        ? 'Archived'
+        : isUsed
+          ? 'Used'
         : isActive
           ? `A-code ${item.a_kod}`
           : 'Unit is not ready for pickup just yet';
